@@ -2,7 +2,7 @@
 ## SIM Kebersihan — Puskesmas Kecamatan Cempaka Putih
 
 **Dibuat berdasarkan:** Schema database aktual (SHOW FULL COLUMNS + INFORMATION_SCHEMA)  
-**Tanggal:** September 2026 | **Total Tabel Aktif:** 14 tabel
+**Tanggal:** Oktober 2026 | **Total Tabel Aktif:** 14 tabel bisnis
 
 ---
 
@@ -90,6 +90,7 @@ erDiagram
         bigint user_id FK
         bigint supervisor_id FK
         bigint barang_id FK
+        bigint area_id FK
         int jumlah
         enum status_request
         text alasan_penolakan
@@ -188,6 +189,7 @@ erDiagram
     USERS         ||--o{ PERMINTAAN_BARANG   : "1 mengajukan N (user_id)"
     USERS         |o--o{ PERMINTAAN_BARANG   : "0..1 menyetujui N (supervisor_id)"
     BARANG_INVENTORI ||--o{ PERMINTAAN_BARANG : "1 diminta N"
+    AREA          |o--o{ PERMINTAAN_BARANG   : "0..1 berlokasi N (area_id)"
     BARANG_INVENTORI ||--o{ LAPORAN_STOK     : "1 dicatat N"
     BARANG_INVENTORI ||--o{ PEMAKAIAN_STOK   : "1 dipakai N"
     BARANG_INVENTORI ||--o{ MUTASI_STOK      : "1 bermutasi N"
@@ -213,6 +215,7 @@ erDiagram
 | `users` | 1 — N | `permintaan_barang` | `permintaan_barang.user_id` | Satu CS mengajukan banyak permintaan |
 | `users` | 0..1 — N | `permintaan_barang` | `permintaan_barang.supervisor_id` | Satu supervisor menyetujui banyak permintaan |
 | `barang_inventori` | 1 — N | `permintaan_barang` | `permintaan_barang.barang_id` | Satu barang diminta berkali-kali |
+| `area` | 0..1 — N | `permintaan_barang` | `permintaan_barang.area_id` | Satu area menjadi lokasi banyak permintaan |
 | `barang_inventori` | 1 — N | `laporan_stok` | `laporan_stok.barang_id` | Satu barang dicatat di banyak periode |
 | `laporan_stok` | 1 — N | `pemakaian_stok` | `pemakaian_stok.laporan_stok_id` | Satu laporan punya banyak rincian pemakaian |
 | `barang_inventori` | 1 — N | `pemakaian_stok` | `pemakaian_stok.barang_id` | Satu barang punya banyak catatan pemakaian |
@@ -267,6 +270,7 @@ Contoh: `operan.parent_operan_id → operan.id`
 | `users` 1:N `permintaan_barang` (CS) | Relasi 1:N | FK `user_id` di `permintaan_barang` |
 | `users` 0..1:N `permintaan_barang` (spv) | Relasi 1:N optional | FK `supervisor_id` di `permintaan_barang` (NULL) |
 | `barang` 1:N `permintaan_barang` | Relasi 1:N | FK `barang_id` di `permintaan_barang` |
+| `area` 0..1:N `permintaan_barang` | Relasi 1:N optional | FK `area_id` di `permintaan_barang` (NULL) |
 | `laporan_stok` | Entitas kuat | Tabel `laporan_stok` |
 | `barang` 1:N `laporan_stok` | Relasi 1:N | FK `barang_id` di `laporan_stok` |
 | `pemakaian_stok` | Entitas asosiatif (detail laporan) | Tabel `pemakaian_stok` |
@@ -449,6 +453,7 @@ permintaan_barang
 │ FK* user_id             bigint      NOT NULL     │──→ users(id)
 │ FK° supervisor_id       bigint      NULL          │──→ users(id)
 │ FK* barang_id           bigint      NOT NULL     │──→ barang_inventori(id)
+│ FK° area_id             bigint      NULL          │──→ area(id)
 │ *   jumlah              int unsigned NOT NULL    │
 │ *   status_request      enum        NOT NULL  =menunggu_spv│
 │     ('menunggu_spv','disetujui_spv',              │
@@ -465,6 +470,9 @@ permintaan_barang
 Alur status: menunggu_spv → disetujui_spv → disetujui
                           └→ ditolak_spv
                                          └→ ditolak
+
+Catatan: area_id mencatat area/lantai tempat CS bertugas
+         saat mengajukan permintaan (opsional, diisi lewat keranjang)
 ```
 
 ---
@@ -627,19 +635,20 @@ peran ────────────────────────�
                (user_id)   (pengirim_id  barang        sampah   pj_lantai
                            penerima_id)  (user_id     (user_id  (petugas_
                            [self-ref]    superv_id)   valid_id)  cs_id)
-                                              │
-                                             1:N
-                                              │
-                                       barang_inventori
-                                        │    │     │
-                                       1:N  1:N   1:N
-                                        │    │     │
-                                 laporan_ pemakaian_ mutasi_
-                                   stok     stok      stok
-                                    │        │
-                                   1:N      │
-                                    └───────┘
-                                  (laporan_stok_id)
+                                          │      │
+                                         1:N    0..1:N (area_id)
+                                          │      │
+                                   barang_  ──  area
+                                  inventori
+                                   │    │     │
+                                  1:N  1:N   1:N
+                                   │    │     │
+                            laporan_ pemakaian_ mutasi_
+                              stok     stok      stok
+                               │        │
+                              1:N      │
+                               └───────┘
+                             (laporan_stok_id)
 ```
 
 ---
@@ -651,3 +660,4 @@ peran ────────────────────────�
 | `failed_jobs` | Antrian job yang gagal (Laravel Queue) |
 | `migrations` | Tracking versi migrasi database (Laravel) |
 | `password_reset_tokens` | Token untuk reset password (Laravel Auth) |
+| `puskesmas_cleaning` | ⚠️ Tabel corrupt (file PNG tersimpan tidak sengaja) — **sudah dihapus** |

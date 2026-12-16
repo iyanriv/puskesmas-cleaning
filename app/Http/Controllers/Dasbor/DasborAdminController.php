@@ -42,7 +42,7 @@ class DasborAdminController extends Controller
             ->get();
         $totalStokKritis = BarangInventori::whereColumn('stok_saat_ini', '<=', 'stok_minimum')->count();
 
-        $permintaanPending = PermintaanBarang::where('status_request', 'pending')->count();
+        $permintaanPending = PermintaanBarang::whereIn('status_request', ['menunggu_spv', 'disetujui_spv'])->count();
 
         // 4. Tren Tugas Kebersihan 7 Hari Terakhir (Line Chart)
         $labelHari = [];

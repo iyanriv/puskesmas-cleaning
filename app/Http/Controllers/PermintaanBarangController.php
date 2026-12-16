@@ -582,7 +582,7 @@ class PermintaanBarangController extends Controller
      */
     public function setujui($id)
     {
-        $permintaan = PermintaanBarang::with('barang')->findOrFail($id);
+        $permintaan = PermintaanBarang::with(['barang', 'area', 'pengguna'])->findOrFail($id);
 
         if ($permintaan->status_request !== 'disetujui_spv') {
             return back()->with('info', 'Permintaan ini belum disetujui supervisor atau sudah diproses sebelumnya.');
@@ -649,7 +649,7 @@ class PermintaanBarangController extends Controller
             );
 
             // Tentukan unit dari area CS yang meminta (jika ada), fallback ke 'Lantai 1'
-            $unitPeminta = $this->resolveUnit('');
+            $unitPeminta = $this->resolveUnit($permintaan->area?->lantai ?? '');
 
             // Tentukan minggu berdasarkan tanggal hari ini
             $minggu = (int) ceil(now()->day / 7);

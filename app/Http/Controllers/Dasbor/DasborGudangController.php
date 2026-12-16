@@ -39,9 +39,9 @@ class DasborGudangController extends Controller
         $stokHabisCount = BarangInventori::where('stok_saat_ini', '<=', 0)->count();
         $totalStokTersedia = BarangInventori::sum('stok_saat_ini');
 
-        // 2. Permintaan Barang
+        // 2. Permintaan Barang (siap diproses gudang setelah disetujui supervisor)
         $permintaanPending = PermintaanBarang::with(['pengguna', 'barang'])
-            ->where('status_request', 'pending')
+            ->where('status_request', 'disetujui_spv')
             ->latest('waktu_request')
             ->get();
 

@@ -77,13 +77,15 @@ class TugasMingguanController extends Controller
             'tanggal'          => 'required|date',
             'waktu_pelaporan'  => 'required',
             'rincian_kegiatan' => 'required|string|min:5',
-            'foto_sebelum'     => 'nullable|array|max:5',
-            'foto_sebelum.*'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240', // Maks 10MB per file
+            'foto_sebelum'     => 'required|array|min:1|max:5',
+            'foto_sebelum.*'   => 'required|image|mimes:jpeg,png,jpg,webp|max:10240', // Maks 10MB per file
             'foto_setelah'     => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240', // Maks 10MB
         ], [
             'tanggal.required'          => 'Tanggal pengerjaan wajib diisi.',
             'waktu_pelaporan.required'  => 'Waktu pelaporan wajib diisi.',
             'rincian_kegiatan.required' => 'Rincian kegiatan wajib diisi.',
+            'foto_sebelum.required'     => 'Foto sebelum pengerjaan wajib diambil.',
+            'foto_sebelum.min'          => 'Minimal 1 foto sebelum pengerjaan wajib diambil.',
             'foto_sebelum.max'          => 'Maksimal 5 foto sebelum yang dapat diunggah.',
             'foto_sebelum.*.image'      => 'Berkas foto sebelum harus berupa gambar.',
             'foto_sebelum.*.max'        => 'Ukuran masing-masing foto sebelum maksimal 10MB.',

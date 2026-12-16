@@ -124,6 +124,60 @@
             color: var(--brand-primary);
             font-weight: 600;
         }
+        .sidebar-nav .nav-link.parent-active {
+            background-color: var(--brand-pale);
+            color: var(--brand-primary);
+            font-weight: 600;
+        }
+        .sidebar-nav .nav-link .sidebar-chevron {
+            margin-left: auto;
+            margin-right: 0;
+            width: auto;
+            font-size: 0.8rem;
+            transition: transform 0.2s ease;
+        }
+        .sidebar-nav .nav-link[aria-expanded="true"] .sidebar-chevron {
+            transform: rotate(180deg);
+        }
+        .sidebar-collapse {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.22s ease;
+        }
+        .sidebar-collapse.show {
+            grid-template-rows: 1fr;
+        }
+        .sidebar-collapse-inner {
+            overflow: hidden;
+        }
+        .sidebar-submenu {
+            list-style: none;
+            padding: 0.2rem 0 0.25rem 0.75rem;
+            margin: 0.15rem 0 0.25rem 1.25rem;
+            border-left: 2px solid #e2e8f0;
+        }
+        .sidebar-submenu .nav-item {
+            margin-bottom: 0.15rem;
+        }
+        .sidebar-submenu .nav-link {
+            padding: 0.5rem 0.85rem;
+            font-size: 0.88rem;
+            border-radius: 10px;
+        }
+        .sidebar-submenu .nav-link i {
+            font-size: 0.95rem;
+            margin-right: 0.6rem;
+            width: 18px;
+        }
+        .sidebar-section-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            padding: 0.75rem 1rem 0.3rem;
+            list-style: none;
+        }
         
         .main-content-wrapper {
             margin-left: 260px;
@@ -336,46 +390,88 @@
                         <div class="text-uppercase text-secondary fw-bold mb-2 ms-2" style="font-size: 0.7rem; letter-spacing: 0.5px;">Menu Navigasi</div>
                         <ul class="nav flex-column sidebar-nav">
                             @if(auth()->user()->peran->nama_peran == 'admin')
+                                @php
+                                    $isAdminMasterActive = request()->routeIs('admin.pengguna.*', 'admin.area.*', 'admin.barang.*', 'admin.jenis-pekerjaan.*');
+                                    $isAdminStokActive = request()->routeIs('stok-masuk.*', 'stok-keluar.*', 'stok-barang.*');
+                                @endphp
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('dasbor.admin') ? 'active' : '' }}" href="{{ route('dasbor.admin') }}">
                                         <i class="bi bi-speedometer2"></i> Dasbor
                                     </a>
                                 </li>
+
+                                {{-- Dropdown: Data Master --}}
                                 <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('admin.pengguna.*') ? 'active' : '' }}" href="{{ route('admin.pengguna.index') }}">
-                                        <i class="bi bi-people"></i> Kelola Pengguna
-                                    </a>
+                                    <button type="button"
+                                            class="nav-link w-100 border-0 bg-transparent text-start {{ $isAdminMasterActive ? 'parent-active' : '' }}"
+                                            aria-expanded="{{ $isAdminMasterActive ? 'true' : 'false' }}"
+                                            aria-controls="submenuAdminMaster"
+                                            onclick="toggleSidebarSubmenu(this, 'submenuAdminMaster')">
+                                        <i class="bi bi-database"></i> Data Master
+                                        <i class="bi bi-chevron-down sidebar-chevron"></i>
+                                    </button>
+                                    <div class="sidebar-collapse {{ $isAdminMasterActive ? 'show' : '' }}" id="submenuAdminMaster">
+                                        <div class="sidebar-collapse-inner">
+                                            <ul class="sidebar-submenu">
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('admin.pengguna.*') ? 'active' : '' }}" href="{{ route('admin.pengguna.index') }}">
+                                                        <i class="bi bi-people"></i> Pengguna
+                                                    </a>
+                                                </li>
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('admin.area.*') ? 'active' : '' }}" href="{{ route('admin.area.index') }}">
+                                                        <i class="bi bi-building"></i> Area
+                                                    </a>
+                                                </li>
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('admin.barang.*') ? 'active' : '' }}" href="{{ route('admin.barang.index') }}">
+                                                        <i class="bi bi-box"></i> Barang
+                                                    </a>
+                                                </li>
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('admin.jenis-pekerjaan.*') ? 'active' : '' }}" href="{{ route('admin.jenis-pekerjaan.index') }}">
+                                                        <i class="bi bi-list-check"></i> Jenis Pekerjaan
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
                                 </li>
+
+                                {{-- Dropdown: Logistik & Stok --}}
                                 <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('admin.area.*') ? 'active' : '' }}" href="{{ route('admin.area.index') }}">
-                                        <i class="bi bi-building"></i> Kelola Area
-                                    </a>
+                                    <button type="button"
+                                            class="nav-link w-100 border-0 bg-transparent text-start {{ $isAdminStokActive ? 'parent-active' : '' }}"
+                                            aria-expanded="{{ $isAdminStokActive ? 'true' : 'false' }}"
+                                            aria-controls="submenuAdminStok"
+                                            onclick="toggleSidebarSubmenu(this, 'submenuAdminStok')">
+                                        <i class="bi bi-boxes"></i> Logistik & Stok
+                                        <i class="bi bi-chevron-down sidebar-chevron"></i>
+                                    </button>
+                                    <div class="sidebar-collapse {{ $isAdminStokActive ? 'show' : '' }}" id="submenuAdminStok">
+                                        <div class="sidebar-collapse-inner">
+                                            <ul class="sidebar-submenu">
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('stok-masuk.*') ? 'active' : '' }}" href="{{ route('stok-masuk.index') }}">
+                                                        <i class="bi bi-box-arrow-in-down"></i> Stok Masuk / Restok
+                                                    </a>
+                                                </li>
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('stok-keluar.*') ? 'active' : '' }}" href="{{ route('stok-keluar.index') }}">
+                                                        <i class="bi bi-box-arrow-up-right"></i> Barang Keluar
+                                                    </a>
+                                                </li>
+                                                <li class="nav-item">
+                                                    <a class="nav-link {{ request()->routeIs('stok-barang.*') ? 'active' : '' }}" href="{{ route('stok-barang.index') }}">
+                                                        <i class="bi bi-clipboard2-data"></i> Stok Barang
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('admin.barang.*') ? 'active' : '' }}" href="{{ route('admin.barang.index') }}">
-                                        <i class="bi bi-box"></i> Kelola Barang
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('admin.jenis-pekerjaan.*') ? 'active' : '' }}" href="{{ route('admin.jenis-pekerjaan.index') }}">
-                                        <i class="bi bi-list-check"></i> Kelola Jenis Pekerjaan
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('stok-masuk.*') ? 'active' : '' }}" href="{{ route('stok-masuk.index') }}">
-                                        <i class="bi bi-box-arrow-in-down"></i> Stok Masuk / Restok
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('stok-keluar.*') ? 'active' : '' }}" href="{{ route('stok-keluar.index') }}">
-                                        <i class="bi bi-box-arrow-up-right"></i> Laporan Barang Keluar
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('stok-barang.*') ? 'active' : '' }}" href="{{ route('stok-barang.index') }}">
-                                        <i class="bi bi-clipboard2-data"></i> Laporan Stok Barang
-                                    </a>
-                                </li>
+
+                                <li class="sidebar-section-label">Operasional</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('admin.penilaian-pj.*') ? 'active' : '' }}" href="{{ route('admin.penilaian-pj.index') }}">
                                         <i class="bi bi-clipboard-check"></i> Penilaian PJ Lantai
@@ -396,6 +492,8 @@
                                         <i class="bi bi-arrow-left-right"></i> Operan Shift
                                     </a>
                                 </li>
+
+                                <li class="sidebar-section-label">Laporan</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}" href="{{ route('laporan.index') }}">
                                         <i class="bi bi-graph-up"></i> Laporan Terpadu
@@ -413,6 +511,8 @@
                                         <i class="bi bi-speedometer2"></i> Dasbor
                                     </a>
                                 </li>
+
+                                <li class="sidebar-section-label">Operasional</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('tugas-mingguan.*') ? 'active' : '' }}" href="{{ route('tugas-mingguan.index') }}">
                                         <i class="bi bi-calendar-check"></i> Tugas Mingguan CS
@@ -443,12 +543,14 @@
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('sampah.rekapan') ? 'active' : '' }}" href="{{ route('sampah.rekapan') }}">
-                                        <i class="bi bi-recycle"></i> Rekapan Sampah
+                                        <i class="bi bi-recycle"></i> Bank Sampah
                                     </a>
                                 </li>
+
+                                <li class="sidebar-section-label">Logistik & Laporan</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('stok-barang.*') ? 'active' : '' }}" href="{{ route('stok-barang.index') }}">
-                                        <i class="bi bi-boxes"></i> Monitoring Stok Barang
+                                        <i class="bi bi-boxes"></i> Stok Barang
                                     </a>
                                 </li>
                                 <li class="nav-item">
@@ -465,6 +567,15 @@
                                         <i class="bi bi-speedometer2"></i> Dasbor
                                     </a>
                                 </li>
+
+                                <li class="sidebar-section-label">Data Master</li>
+                                <li class="nav-item">
+                                    <a class="nav-link {{ request()->routeIs('admin.barang.*') ? 'active' : '' }}" href="{{ route('admin.barang.index') }}">
+                                        <i class="bi bi-box"></i> Barang
+                                    </a>
+                                </li>
+
+                                <li class="sidebar-section-label">Pelayanan CS</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('barang.gudang') ? 'active' : '' }}" href="{{ route('barang.gudang') }}">
                                         <i class="bi bi-box-seam"></i> Permintaan Barang CS
@@ -476,14 +587,11 @@
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('barang.rekapan-pemakaian*') ? 'active' : '' }}"
                                        href="{{ route('barang.rekapan-pemakaian') }}">
-                                        <i class="bi bi-table"></i> Rekapan Pemakaian Barang
+                                        <i class="bi bi-table"></i> Rekapan Pemakaian
                                     </a>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link {{ request()->routeIs('admin.barang.*') ? 'active' : '' }}" href="{{ route('admin.barang.index') }}">
-                                        <i class="bi bi-box"></i> Master Barang
-                                    </a>
-                                </li>
+
+                                <li class="sidebar-section-label">Logistik & Stok</li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('stok-masuk.*') ? 'active' : '' }}" href="{{ route('stok-masuk.index') }}">
                                         <i class="bi bi-box-arrow-in-down"></i> Stok Masuk / Restok
@@ -491,12 +599,12 @@
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('stok-keluar.*') ? 'active' : '' }}" href="{{ route('stok-keluar.index') }}">
-                                        <i class="bi bi-box-arrow-up-right"></i> Laporan Barang Keluar
+                                        <i class="bi bi-box-arrow-up-right"></i> Barang Keluar
                                     </a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link {{ request()->routeIs('stok-barang.*') ? 'active' : '' }}" href="{{ route('stok-barang.index') }}">
-                                        <i class="bi bi-clipboard2-data"></i> Laporan Stok
+                                        <i class="bi bi-clipboard2-data"></i> Stok Barang
                                     </a>
                                 </li>
                             @endif
@@ -570,6 +678,13 @@
                 function toggleSidebar() {
                     document.getElementById('sidebar').classList.toggle('show');
                     document.getElementById('sidebarOverlay').classList.toggle('show');
+                }
+
+                function toggleSidebarSubmenu(btn, targetId) {
+                    const target = document.getElementById(targetId);
+                    if (!target) return;
+                    const isOpen = target.classList.toggle('show');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 }
             </script>
 
