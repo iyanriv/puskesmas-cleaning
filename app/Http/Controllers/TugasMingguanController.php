@@ -133,13 +133,23 @@ class TugasMingguanController extends Controller
             'status'           => $status,
         ]);
 
-        if ($status === 'proses') {
-            return redirect()->route('tugas-mingguan.isi-after', $tugas->id)
-                ->with('sukses', 'Tugas Mingguan berhasil dicatat! Silakan unggah foto setelah pengerjaan bila telah tuntas.');
+        $pesanSukses = $status === 'proses'
+            ? 'Tugas Mingguan berhasil dicatat! Silakan unggah foto setelah pengerjaan bila telah tuntas.'
+            : 'Tugas Mingguan berhasil dikirim dan tersimpan lengkap!';
+
+        $ruteTujuan = $status === 'proses' ? 'tugas-mingguan.isi-after' : 'tugas-mingguan.detail';
+
+        if ($request->expectsJson()) {
+            session()->flash('sukses', $pesanSukses);
+
+            return response()->json([
+                'ok'       => true,
+                'redirect' => route($ruteTujuan, $tugas->id, false),
+            ]);
         }
 
-        return redirect()->route('tugas-mingguan.detail', $tugas->id)
-            ->with('sukses', 'Tugas Mingguan berhasil dikirim dan tersimpan lengkap!');
+        return redirect()->route($ruteTujuan, $tugas->id)
+            ->with('sukses', $pesanSukses);
     }
 
     /**
@@ -199,8 +209,19 @@ class TugasMingguanController extends Controller
             $tugas->save();
         }
 
+        $pesanSukses = 'Bukti foto setelah pengerjaan berhasil diunggah! Tugas kini selesai.';
+
+        if ($request->expectsJson()) {
+            session()->flash('sukses', $pesanSukses);
+
+            return response()->json([
+                'ok'       => true,
+                'redirect' => route('tugas-mingguan.detail', $tugas->id, false),
+            ]);
+        }
+
         return redirect()->route('tugas-mingguan.detail', $tugas->id)
-            ->with('sukses', 'Bukti foto setelah pengerjaan berhasil diunggah! Tugas kini selesai.');
+            ->with('sukses', $pesanSukses);
     }
 
     /**

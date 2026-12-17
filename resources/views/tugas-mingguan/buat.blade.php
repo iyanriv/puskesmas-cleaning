@@ -182,8 +182,24 @@
     </div>
 
     <div class="content-area">
+        @if($errors->any())
+            <div class="alert alert-danger rounded-4 border-0 shadow-sm mb-3" role="alert">
+                <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal menyimpan tugas:</div>
+                <ul class="mb-0 ps-3 small">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div id="alert-error-buat" class="alert alert-danger rounded-4 border-0 shadow-sm mb-3" role="alert" style="display: none;">
+            <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal menyimpan tugas:</div>
+            <ul id="alert-error-buat-list" class="mb-0 ps-3 small"></ul>
+        </div>
+
         <!-- Form Utama -->
-        <form id="formTugasMingguan" action="{{ route('tugas-mingguan.simpan') }}" method="POST">
+        <form id="formTugasMingguan" action="{{ route('tugas-mingguan.simpan', [], false) }}" method="POST">
             @csrf
 
             <!-- Card Informasi Petugas & Kegiatan -->
@@ -389,11 +405,16 @@
 
         // Convert to Blob & File
         canvas.toBlob(function(blob) {
+            if (!blob) {
+                tampilkanErrorBuat(['Gagal memproses gambar kamera. Silakan coba ambil ulang.']);
+                return;
+            }
             const namaFile = 'tugas_before_' + Date.now() + '.jpg';
             const file = new File([blob], namaFile, { type: 'image/jpeg' });
-            
+
             daftarFileFoto.push(file);
             updateThumbnailsUI();
+            sembunyikanErrorBuat();
 
             // Preview last image
             preview.src = canvas.toDataURL('image/jpeg', 0.85);
@@ -444,9 +465,15 @@
             ctx.fillText(`[BEFORE] ${dateStr} • ${timeStr}`, 25, canvas.height - 24);
 
             canvas.toBlob(blob => {
-                const watermarkedFile = new File([blob], file.name, { type: 'image/jpeg' });
+                if (!blob) {
+                    tampilkanErrorBuat(['Gagal memproses berkas foto. Silakan coba pilih foto lain.']);
+                    return;
+                }
+                const namaFile = 'tugas_before_' + Date.now() + '.jpg';
+                const watermarkedFile = new File([blob], namaFile, { type: 'image/jpeg' });
                 daftarFileFoto.push(watermarkedFile);
                 updateThumbnailsUI();
+                sembunyikanErrorBuat();
 
                 preview.src = canvas.toDataURL('image/jpeg', 0.85);
                 preview.style.display = 'block';
@@ -455,6 +482,14 @@
                 btnAmbil.classList.add('captured');
                 ikonKamera.className = 'bi bi-check-lg';
                 btnUlangi.style.display = 'inline-block';
+
+                if (daftarFileFoto.length < 5) {
+                    btnTambah.style.display = 'inline-block';
+                    document.getElementById('count-foto').textContent = daftarFileFoto.length;
+                } else {
+                    btnTambah.style.display = 'none';
+                }
+
                 btnSimpan.disabled = false;
                 btnSimpan.innerHTML = `<i class="bi bi-arrow-right-circle-fill me-2"></i> Simpan (${daftarFileFoto.length} Foto) & Lanjut Bersihkan`;
             }, 'image/jpeg', 0.85);
@@ -505,42 +540,105 @@
         bukaKamera();
     }
 
-    // 5. Submit Form with multipart data
-    document.getElementById('formTugasMingguan').addEventListener('submit', function(e) {
-        e.preventDefault();
+    function tampilkanErrorBuat(pesanList) {
+        const box = document.getElementById('alert-error-buat');
+        const list = document.getElementById('alert-error-buat-list');
+        if (!box || !list) return;
+        list.innerHTML = '';
+        pesanList.forEach(msg => {
+            const li = document.createElement('li');
+            li.textContent = msg;
+            list.appendChild(li);
+        });
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 
-        if (daftarFileFoto.length === 0) {
-            alert('Harap ambil setidaknya 1 foto BEFORE secara realtime.');
+    function sembunyikanErrorBuat() {
+        const box = document.getElementById('alert-error-buat');
+        if (box) box.style.display = 'none';
+    }
+
+    function resetTombolSimpanBuat() {
+        btnSimpan.disabled = false;
+        btnSimpan.innerHTML = `<i class="bi bi-arrow-right-circle-fill me-2"></i> Simpan (${daftarFileFoto.length} Foto) & Lanjut Bersihkan`;
+    }
+
+    // 5. Submit Form with multipart data
+    document.getElementById('formTugasMingguan').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        sembunyikanErrorBuat();
+
+        const rincian = document.getElementById('rincian_kegiatan');
+        if (!rincian || rincian.value.trim().length < 5) {
+            tampilkanErrorBuat(['Rincian kegiatan wajib diisi minimal 5 karakter.']);
+            if (rincian) rincian.focus();
             return;
         }
 
-        const form = this;
-        const fd = new FormData(form);
+        if (daftarFileFoto.length === 0) {
+            tampilkanErrorBuat(['Harap ambil setidaknya 1 foto BEFORE secara realtime.']);
+            return;
+        }
+
+        const fd = new FormData(this);
 
         // Attach each real-time captured file to foto_sebelum[]
-        daftarFileFoto.forEach((file, index) => {
+        daftarFileFoto.forEach((file) => {
             fd.append('foto_sebelum[]', file, file.name);
         });
 
         btnSimpan.disabled = true;
         btnSimpan.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Menyimpan Data & Foto...';
 
-        fetch(form.action, {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-            body: fd
-        })
-        .then(response => {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+        try {
+            const response = await fetch('{{ route('tugas-mingguan.simpan', [], false) }}', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: fd
+            });
+
             if (response.redirected) {
-                window.location = response.url;
-            } else {
-                return response.text();
+                const targetUrl = new URL(response.url, window.location.origin);
+                window.location.href = targetUrl.pathname + targetUrl.search;
+                return;
             }
-        })
-        .catch(err => {
+
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const data = await response.json();
+                if (response.ok && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                const errorList = data.errors
+                    ? Object.values(data.errors).flat()
+                    : [data.message || `Gagal menyimpan (Status ${response.status}).`];
+                tampilkanErrorBuat(errorList);
+                resetTombolSimpanBuat();
+                return;
+            }
+
+            if (response.status === 419) {
+                tampilkanErrorBuat(['Sesi login Anda habis (419). Silakan muat ulang halaman lalu coba lagi.']);
+            } else if (response.status === 413) {
+                tampilkanErrorBuat(['Ukuran foto melebihi batas server (413). Coba kurangi jumlah foto.']);
+            } else {
+                tampilkanErrorBuat([`Terjadi kesalahan server (HTTP ${response.status}). Silakan coba lagi.`]);
+            }
+            resetTombolSimpanBuat();
+        } catch (err) {
             console.error(err);
-            form.submit();
-        });
+            tampilkanErrorBuat(['Koneksi ke server terputus saat mengunggah foto. Silakan coba kembali.']);
+            resetTombolSimpanBuat();
+        }
     });
 
     // Start camera

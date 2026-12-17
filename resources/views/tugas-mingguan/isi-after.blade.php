@@ -155,6 +155,22 @@
     </div>
 
     <div class="content-area">
+        @if($errors->any())
+            <div class="alert alert-danger rounded-4 border-0 shadow-sm mb-3" role="alert">
+                <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal mengunggah foto:</div>
+                <ul class="mb-0 ps-3 small">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div id="alert-error-after" class="alert alert-danger rounded-4 border-0 shadow-sm mb-3" role="alert" style="display: none;">
+            <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal mengunggah foto:</div>
+            <ul id="alert-error-after-list" class="mb-0 ps-3 small"></ul>
+        </div>
+
         <!-- Rincian Tugas Ringkas -->
         <div class="card-custom">
             <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">
@@ -207,7 +223,7 @@
         </div>
 
         <!-- Form Submit -->
-        <form id="formTugasAfter" action="{{ route('tugas-mingguan.simpan-after', $tugas->id) }}" method="POST">
+        <form id="formTugasAfter" action="{{ route('tugas-mingguan.simpan-after', $tugas->id, false) }}" method="POST">
             @csrf
             @method('PATCH')
 
@@ -323,8 +339,13 @@
         }
 
         canvas.toBlob(function(blob) {
+            if (!blob) {
+                tampilkanErrorAfter(['Gagal memproses gambar kamera. Silakan coba ambil ulang.']);
+                return;
+            }
             const namaFile = 'tugas_after_' + Date.now() + '.jpg';
             fileFotoAfter = new File([blob], namaFile, { type: 'image/jpeg' });
+            sembunyikanErrorAfter();
 
             preview.src = canvas.toDataURL('image/jpeg', 0.85);
             preview.style.display = 'block';
@@ -365,7 +386,13 @@
             ctx.fillText(`[AFTER - SELESAI] ${dateStr} • ${timeStr}`, 25, canvas.height - 24);
 
             canvas.toBlob(blob => {
-                fileFotoAfter = new File([blob], file.name, { type: 'image/jpeg' });
+                if (!blob) {
+                    tampilkanErrorAfter(['Gagal memproses berkas foto. Silakan coba pilih foto lain.']);
+                    return;
+                }
+                const namaFile = 'tugas_after_' + Date.now() + '.jpg';
+                fileFotoAfter = new File([blob], namaFile, { type: 'image/jpeg' });
+                sembunyikanErrorAfter();
                 preview.src = canvas.toDataURL('image/jpeg', 0.85);
                 preview.style.display = 'block';
                 video.style.display = 'none';
@@ -395,38 +422,94 @@
         bukaKamera();
     }
 
+    function tampilkanErrorAfter(pesanList) {
+        const box = document.getElementById('alert-error-after');
+        const list = document.getElementById('alert-error-after-list');
+        if (!box || !list) return;
+        list.innerHTML = '';
+        pesanList.forEach(msg => {
+            const li = document.createElement('li');
+            li.textContent = msg;
+            list.appendChild(li);
+        });
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function sembunyikanErrorAfter() {
+        const box = document.getElementById('alert-error-after');
+        if (box) box.style.display = 'none';
+    }
+
+    function resetTombolSimpanAfter() {
+        btnSimpan.disabled = false;
+        btnSimpan.innerHTML = '<i class="bi bi-check2-circle me-2"></i> Konfirmasi & Selesaikan Tugas';
+    }
+
     // 5. Submit form
-    document.getElementById('formTugasAfter').addEventListener('submit', function(e) {
+    document.getElementById('formTugasAfter').addEventListener('submit', async function(e) {
         e.preventDefault();
+        sembunyikanErrorAfter();
 
         if (!fileFotoAfter) {
-            alert('Harap ambil foto AFTER secara realtime.');
+            tampilkanErrorAfter(['Harap ambil foto AFTER secara realtime.']);
             return;
         }
 
-        const form = this;
-        const fd = new FormData(form);
+        const fd = new FormData(this);
         fd.append('foto_setelah', fileFotoAfter, fileFotoAfter.name);
 
         btnSimpan.disabled = true;
         btnSimpan.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Menyimpan Foto & Menyelesaikan Tugas...';
 
-        fetch(form.action, {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-            body: fd
-        })
-        .then(response => {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+        try {
+            const response = await fetch('{{ route('tugas-mingguan.simpan-after', $tugas->id, false) }}', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: fd
+            });
+
             if (response.redirected) {
-                window.location = response.url;
-            } else {
-                return response.text();
+                const targetUrl = new URL(response.url, window.location.origin);
+                window.location.href = targetUrl.pathname + targetUrl.search;
+                return;
             }
-        })
-        .catch(err => {
+
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const data = await response.json();
+                if (response.ok && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                const errorList = data.errors
+                    ? Object.values(data.errors).flat()
+                    : [data.message || `Gagal menyimpan (Status ${response.status}).`];
+                tampilkanErrorAfter(errorList);
+                resetTombolSimpanAfter();
+                return;
+            }
+
+            if (response.status === 419) {
+                tampilkanErrorAfter(['Sesi login Anda habis (419). Silakan muat ulang halaman lalu coba lagi.']);
+            } else if (response.status === 413) {
+                tampilkanErrorAfter(['Ukuran foto melebihi batas server (413).']);
+            } else {
+                tampilkanErrorAfter([`Terjadi kesalahan server (HTTP ${response.status}). Silakan coba lagi.`]);
+            }
+            resetTombolSimpanAfter();
+        } catch (err) {
             console.error(err);
-            form.submit();
-        });
+            tampilkanErrorAfter(['Koneksi ke server terputus saat mengunggah foto. Silakan coba kembali.']);
+            resetTombolSimpanAfter();
+        }
     });
 
     bukaKamera();
